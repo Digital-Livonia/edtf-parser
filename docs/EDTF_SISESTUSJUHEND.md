@@ -14,6 +14,7 @@ see muutmata kujul.
 | Umbes / arvatavasti | `1550~` / `1550?` | umbes 1550 / arvatavasti 1550 |
 | Vahemik | `1700/1800` | 1700 – 1800 |
 | Kuni / alates (periood, roll või amet) | `../1277` / `1985/..` | kuni 1277 / alates 1985 |
+| Algus / lõpp teadmata | `/1277` / `1985/` | ... – 1277 / 1985 – ... |
 | Enne / pärast (ajahetk, sünd, surm, ost) | `[..1543]` / `[1511..]` | enne 1543 / pärast 1511 |
 | Üks mitmest aastast | `[1556,1557]` | üks järgmistest: 1556, 1557 |
 | Üks mitmest vahemikust | `[1300..1500,1720..1809]` | üks järgmistest: 1300 – 1500, 1720 – 1809 |
@@ -57,7 +58,7 @@ See on periood, mitte ajahetk. Sündmuste väljale (`people_events.date_string`)
 | toomhärra, tegutses kuni 1525 | `../1525` | kuni 1525 |
 | kantor, viimati mainitud 1472 | `../1472` | kuni 1472 |
 | sekretär alates 1477 | `1477/..` | alates 1477 |
-| varahoidja kuni 11. jaanuarini 1411 | `../1411-01-07` | kuni 07. jaanuar 1411 |
+| varahoidja kuni 11. jaanuarini 1411 | `../1411-01-11` | kuni 11. jaanuar 1411 |
 | üliõpilane 1403–1415 | `1403/1415` | 1403 – 1415 |
 
 ❌ Ära kirjuta `[..1525]` sündmuse kuupäevaks: see tähendaks üht ajahetke "enne 1525",
@@ -97,7 +98,7 @@ Välised EDTF tööriistad ei pruugi neid aktsepteerida.
 |------|-------|-----------|
 | Valik vahemiku otspunktina | `[1453,1465]/[1462,1473]` | üks järgmistest: 1453, 1465 – üks järgmistest: 1462, 1473 |
 | Valik ühe otspunktina | `1541-07-23/[1556,1557]` | 23. juuli 1541 – üks järgmistest: 1556, 1557 |
-| Lühendatud avatud vahemik | `/1277`, `1277/` | kuni 1277, alates 1277 |
+| `..YYYY` koos teadmata otsaga | `..1660/`, `/..1582` | enne 1660 – ..., ... – enne 1582 |
 
 ## Mitme allika lahknevad kuupäevad
 

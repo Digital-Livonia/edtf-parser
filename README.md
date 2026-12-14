@@ -14,7 +14,7 @@ puhas standard-EDTF, sest teek sisaldab DL-i omi laiendusi (vt
 järgi, tarball-URL-ina (ei vaja buildis `git`-i, nt `node:*-alpine` Docker image'is):
 
 ```json
-"@dl-tlu/edtf-parser": "https://github.com/Digital-Livonia/edtf-parser/archive/refs/tags/v1.1.0.tar.gz"
+"@dl-tlu/edtf-parser": "https://github.com/Digital-Livonia/edtf-parser/archive/refs/tags/v1.3.0.tar.gz"
 ```
 
 Seejärel `npm install`. Lockfile lukustab tarballi räsi.
@@ -63,7 +63,9 @@ EDTF_REGEX.test('abc')         // false
 | `1470/1473` | intervall |
 | `../1300` | kuni 1300 |
 | `1533/..` | alates 1533 |
-| `..1300` | kuni 1300 (alternatiivkuju) |
+| `/1300` | ... – 1300 (algus teadmata) |
+| `1533/` | 1533 – ... (lõpp teadmata) |
+| `~1556` | umbes 1556 |
 | `[1556,1557]` | üks kahest |
 | `[1300..1500,1720..1809]` | üks kahest vahemikust (`..`, mitte `/`) |
 | `[..1984]`, `[1760-12..]` | "enne 1984" / "pärast 1760. detsember": ajahetk, mis on antud väärtus või varasem/hilisem |
@@ -143,8 +145,10 @@ EDTF-is pole range "enne" (välistavat otsa). Kaks kuju tähendavad eri asja (#2
 
 | Kuju | Tähendus | Kuvatakse |
 |------|----------|-----------|
-| `../1543`, `/1543` | **periood**, mis lõpeb 1543 (kaasa arvatud) | kuni 1543 |
-| `1543/..` | **periood**, mis algab 1543 | alates 1543 |
+| `../1543` | **periood**, mis lõpeb 1543 (kaasa arvatud), algus **avatud** | kuni 1543 |
+| `1543/..` | **periood**, mis algab 1543, lõpp **avatud** | alates 1543 |
+| `/1543` | periood, mille algus on **teadmata** | ... – 1543 |
+| `1543/` | periood, mille lõpp on **teadmata** | 1543 – ... |
 | `[..1543]` | **ajahetk** 1543 või varem (LoC: "on or before") | enne 1543 |
 | `[1543..]` | **ajahetk** 1543 või hiljem ("on or after") | pärast 1543 |
 
@@ -166,7 +170,7 @@ tagasi lükata.
 | Kuju | Näide | Väljund (et) | Miks mittestandardne |
 |------|-------|--------------|----------------------|
 | Valik intervalli otspunktina | `[1453,1465]/[1462,1473]`, `1541-07-23/[1556,1557]` | `üks järgmistest: 1453, 1465 – üks järgmistest: 1462, 1473` | Spetsifikatsioon näitab otspunktidena ainult üksikkuupäevi |
-| Lühendatud avatud intervall | `/1277`, `1277/`, `..1660/` | `kuni 1277`, `alates 1277`, `enne 1660 – lõpp teadmata` | Standardkujud on `../1277` ja `1277/..` |
+| `..YYYY` koos teadmata otsaga | `..1660/`, `/..1582` | `enne 1660 – ...`, `... – enne 1582` | Spetsifikatsioonis on `..` ainult avatud otsana või valiku sees |
 | `..YYYY` intervalli otspunktina | `..1470/1473`, `1399/..1404-10-21` | | Spetsifikatsioonis on `..` ainult avatud otsana või valiku sees |
 
 **Ei ole lubatud:** `/` valiku sees (`[1300/1500,1720/1809]`). Valiku sees

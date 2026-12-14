@@ -98,11 +98,11 @@ must be written as sets (Digital-Livonia/dl-app#277, see README).
 | Enne (point in time) | `[..1277]` | `enne 1277` | `before 1277` |
 | Pärast (point in time) | `[1985..]` | `pärast 1985` | `after 1985` |
 | Kuni (period, open start) | `../1277` | `kuni 1277` | `until 1277` |
-| Kuni (algus teadmata) | `/1660` | `kuni 1660` | `until 1660` |
-| Kuni (täiskuupäev) | `../1568-07-03` | `kuni 03. juuli 1568` | `until 03. July 1568` |
+| Algus teadmata | `/1660` | `... – 1660` | `... – 1660` |
+| Kuni (täiskuupäev) | `../1568-07-03` | `kuni 3. juuli 1568` | `until 3. July 1568` |
 | Alates (period, open end) | `1985/..` | `alates 1985` | `from 1985` |
-| Alates (lühivorm) | `1985/` | `alates 1985` | `from 1985` |
-| Enne YYYY, lõpp teadmata | `..1660/` | `enne 1660 – lõpp teadmata` | `before 1660 to unknown end` |
+| Lõpp teadmata | `1985/` | `1985 – ...` | `1985 – ...` |
+| Enne YYYY, lõpp teadmata | `..1660/` | `enne 1660 – ...` | `before 1660 – ...` |
 
 > **Märkus:** `..1660/` on **vahemik** – algus on avatud ja lõpp teadmata. See erineb `../1660`-st (periood, mis lõpeb 1660) ja `[..1660]`-st (ajahetk 1660 või varem).
 
@@ -122,12 +122,12 @@ must be written as sets (Digital-Livonia/dl-app#277, see README).
 #### Intervals
 | Pattern | Näide | Eesti | Inglise |
 |---------|-------|-------|---------|
-| Aastavalik | `1700/1800` | `1700 - 1800` | `1700 to 1800` |
-| Ligikaudne vahemik | `1700~/1800~` | `ligikaudu 1700 - ligikaudu 1800` | `approximately 1700 to approximately 1800` |
-| Kuuvahemik | `1700-01/1800-12` | `jaanuar 1700 - detsember 1800` | `January 1700 to December 1800` |
-| Täpne kuupäev kuni valik | `1541-07-23/[1556,1557]` | `23. juuli 1541 - üks järgmistest: 1556, 1557` | `23. July 1541 to one of: 1556, 1557` |
-| Enne YYYY, lõpp teadmata | `..1660/` | `enne 1660 - lõpp teadmata` | `before 1660 to unknown end` |
-| Kompleks intervall | `..1700?/1800~` | `enne arvatavasti 1700 – umbes 1800` | `before uncertain 1700 to approximately 1800` |
+| Aastavalik | `1700/1800` | `1700 - 1800` | `1700 – 1800` |
+| Ligikaudne vahemik | `1700~/1800~` | `ligikaudu 1700 - ligikaudu 1800` | `approximately 1700 – approximately 1800` |
+| Kuuvahemik | `1700-01/1800-12` | `jaanuar 1700 - detsember 1800` | `January 1700 – December 1800` |
+| Täpne kuupäev kuni valik | `1541-07-23/[1556,1557]` | `23. juuli 1541 - üks järgmistest: 1556, 1557` | `23. July 1541 – one of: 1556, 1557` |
+| Enne YYYY, lõpp teadmata | `..1660/` | `enne 1660 – ...` | `before 1660 – ...` |
+| Kompleks intervall | `..1700?/1800~` | `enne arvatavasti 1700 – umbes 1800` | `before uncertain 1700 – approximately 1800` |
 
 #### Negative Years (BCE)
 | Pattern | Example | Estonian | English |
@@ -251,16 +251,16 @@ import { parseEDTF } from './lib/edtfParser'
 
 // Avatud intervallid
 console.log(parseEDTF('../1277', 'et'))           // kuni 1277
-console.log(parseEDTF('/1660', 'et'))             // kuni 1660
+console.log(parseEDTF('/1660', 'et'))             // ... – 1660
 console.log(parseEDTF('[..1277]', 'et'))          // enne 1277
 console.log(parseEDTF('[1985..]', 'et'))          // pärast 1985
-console.log(parseEDTF('1552/', 'et'))             // alates 1552
+console.log(parseEDTF('1552/', 'et'))             // 1552 – ...
 console.log(parseEDTF('1985/..', 'et'))           // alates 1985
 
 // Vahemik: enne YYYY, lõpp teadmata
-console.log(parseEDTF('..1660/', 'et'))           // enne 1660 - lõpp teadmata
-console.log(parseEDTF('..1569/', 'et'))           // enne 1569 - lõpp teadmata
-console.log(parseEDTF('..1660~/', 'et'))          // enne umbes 1660 – lõpp teadmata
+console.log(parseEDTF('..1660/', 'et'))           // enne 1660 – ...
+console.log(parseEDTF('..1569/', 'et'))           // enne 1569 – ...
+console.log(parseEDTF('..1660~/', 'et'))          // enne umbes 1660 – ...
 
 // Vahemikud
 console.log(parseEDTF('1700~/1800~', 'et'))       // ligikaudu 1700 - ligikaudu 1800

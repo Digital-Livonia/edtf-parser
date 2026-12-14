@@ -16,7 +16,8 @@
  *   CS  = \[SM(,SM)*\]                    (EDTF choice set)
  *   START = CS | OD | \.\. | DQ
  *   END   = CS | OD | \.\. | DQ
- *   VALUE = START(\/END)?
+ *   LQ  = [~?%]YYYY                       (qualifier left of a year, EDTF Level 2)
+ *   VALUE = START(\/END?)? | \/END        (a blank end is "unknown": /YYYY, YYYY/)
  *
  * NB: CS as an interval endpoint (e.g. [1453,1465]/[1462,1473]) is a DL
  * extension — the EDTF spec only shows single dates as interval endpoints.
@@ -24,8 +25,9 @@
 const RE_DQ = String.raw`-?\d{1,5}(-\d{2}(-\d{2})?)?[~?%]?`
 const RE_SM = String.raw`(\.\.${RE_DQ}|${RE_DQ}(\.\.(${RE_DQ})?)?)`
 const RE_CS = String.raw`\[${RE_SM}(,${RE_SM})*\]`
-const RE_PART = String.raw`(${RE_CS}|\.\.\/?${RE_DQ}|\.\.|${RE_DQ})`
-export const EDTF_REGEX = new RegExp(String.raw`^${RE_PART}(\/${RE_PART})?$`)
+const RE_LQ = String.raw`[~?%]-?\d{1,5}(?![-\d])`
+const RE_PART = String.raw`(${RE_CS}|\.\.\/?${RE_DQ}|\.\.|${RE_LQ}|${RE_DQ})`
+export const EDTF_REGEX = new RegExp(String.raw`^(${RE_PART}(\/${RE_PART}?)?|\/${RE_PART})$`)
 
 const MONTH_NAMES = {
   et: {
@@ -108,15 +110,14 @@ const TRANSLATIONS = {
     to: '–',
     or: 'või',
     one_of: 'üks järgmistest:',
-    uncertain_start: 'algus teadmata',
-    uncertain_end: 'lõpp teadmata',
+    unknown: '...',
     century: 'sajand',
     year: 'aasta',
     unspecified: 'määramata',
     some_day: 'mõni päev',
     some_month: 'mõni kuu',
     some_year: 'mõni aasta',
-    decade: 'aastakümne',
+    decade: '. aastad',
   },
   en: {
     before: 'before',
@@ -125,18 +126,17 @@ const TRANSLATIONS = {
     uncertain: 'uncertain',
     until: 'until',
     from: 'from',
-    to: 'to',
+    to: '–',
     or: 'or',
     one_of: 'one of:',
-    uncertain_start: 'unknown start',
-    uncertain_end: 'unknown end',
+    unknown: '...',
     century: 'century',
     year: 'year',
     unspecified: 'unspecified',
     some_day: 'some day',
     some_month: 'some month',
     some_year: 'some year',
-    decade: 'decade',
+    decade: 's',
   },
 }
 
@@ -200,6 +200,17 @@ const qualifierWords = (qualifier, locale) => {
 const withQualifier = (key, qualifier, value, locale) =>
   [getTranslation(key, locale), ...qualifierWords(qualifier, locale), value].join(' ')
 
+// "~1556" -> "1556~": a qualifier left of a year means the same as right of it.
+// Full dates (?2004-06-11) are left alone, there it qualifies the year only.
+const moveLeftQualifier = input =>
+  input.replace(/(^|\/|\.\.|\[|,)([?~%])(\d{4})(?=$|\/|\.\.|,|\])/g, '$1$3$2')
+
+const formatCentury = (century, locale) => {
+  if (locale !== 'en') return `${century}. ${getTranslation('century', locale)}`
+  const suffix = century % 100 >= 11 && century % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][century % 10] || 'th'
+  return `${century}${suffix} ${getTranslation('century', locale)}`
+}
+
 /**
  * Parse EDTF string to human-readable format
  * @param {string} edtfString - EDTF formatted date string
@@ -211,24 +222,23 @@ export const parseEDTF = (edtfString, locale = 'et') => {
     return edtfString
   }
 
-  const input = edtfString.trim()
+  const input = moveLeftQualifier(edtfString.trim())
   if (!input) return input
 
-  // Open-ended year intervals with optional qualifiers (? ~ %), one block for all four shapes
-  // ../YYYY, /YYYY -> kuni; YYYY/.., YYYY/ -> alates; ..YYYY/ -> enne ... lõpp teadmata
-  const openYear = input.match(/^(\.\.\/|\/)(\d{4})([?~%]*)$/)
-  if (openYear) {
-    return withQualifier('until', openYear[3], openYear[2], locale)
-  }
-  const openEndYear = input.match(/^(\d{4})([?~%]*)(\/\.\.|\/)$/)
-  if (openEndYear) {
-    return withQualifier('from', openEndYear[2], openEndYear[1], locale)
-  }
-  const beforeOpenEnd = input.match(/^\.\.(.+?\d)([?~%]*)\/$/)
-  if (beforeOpenEnd) {
-    const to = getTranslation('to', locale)
-    const unknownEnd = getTranslation('uncertain_end', locale)
-    return `${withQualifier('before', beforeOpenEnd[2], beforeOpenEnd[1], locale)} ${to} ${unknownEnd}`
+  // Year intervals with one side missing, with optional qualifiers (? ~ %).
+  // ".." is an open end: ../YYYY -> kuni, YYYY/.. -> alates.
+  // A blank is an unknown end: /YYYY -> "... – YYYY", YYYY/ -> "YYYY – ..."
+  const oneSided = input.match(/^(\.\.\/|\/)(\d{4})([?~%]*)$/)
+    || input.match(/^(\d{4})([?~%]*)(\/\.\.|\/)$/)
+  if (oneSided) {
+    const openStart = !/^\d/.test(input)
+    const [year, qualifier, side] = openStart
+      ? [oneSided[2], oneSided[3], oneSided[1]]
+      : [oneSided[1], oneSided[2], oneSided[3]]
+    if (side.includes('..')) return withQualifier(openStart ? 'until' : 'from', qualifier, year, locale)
+    const value = [...qualifierWords(qualifier, locale), year].join(' ')
+    const parts = openStart ? [getTranslation('unknown', locale), value] : [value, getTranslation('unknown', locale)]
+    return parts.join(` ${getTranslation('to', locale)} `)
   }
 
   // Pattern: YYYY? (uncertain year)
@@ -292,7 +302,7 @@ export const parseEDTF = (edtfString, locale = 'et') => {
   if (input.match(/^\d{4}-\d{2}-\d{2}$/)) {
     const [year, month, day] = input.split('-')
     const monthName = getMonthName(month, locale)
-    return `${day}. ${monthName} ${year}`
+    return `${Number(day)}. ${monthName} ${year}`
   }
 
   // Level 1: Long year simple form (Y followed by more than 4 digits)
@@ -329,10 +339,10 @@ export const parseEDTF = (edtfString, locale = 'et') => {
       return getTranslation('some_year', locale)
     }
     if (decade.length === 3) {
-      return `${decade}0 ${getTranslation('decade', locale)}`
+      return `${decade}0${getTranslation('decade', locale)}`
     }
     const century = Math.floor(parseInt(decade + '00', 10) / 100) + 1
-    return `${century}. ${getTranslation('century', locale)}`
+    return formatCentury(century, locale)
   }
   if (input.match(/^\d{4}-XX$/)) {
     const year = input.split('-')[0]
@@ -359,7 +369,7 @@ export const parseEDTF = (edtfString, locale = 'et') => {
     if (qual === '?') prefix = getTranslation('uncertain', locale) + ' '
     if (qual === '~') prefix = getTranslation('approximately', locale) + ' '
     if (qual === '%') prefix = getTranslation('uncertain', locale) + ' ' + getTranslation('approximately', locale) + ' '
-    return `${day}. ${monthName} ${prefix}${year}`
+    return `${Number(day)}. ${monthName} ${prefix}${year}`
   }
 
   // Group qualification: 2004-06~-11 (year and month approximate)
@@ -374,7 +384,7 @@ export const parseEDTF = (edtfString, locale = 'et') => {
     if (qual === '~') prefix = getTranslation('approximately', locale) + ' '
     if (qual === '?') prefix = getTranslation('uncertain', locale) + ' '
     if (qual === '%') prefix = getTranslation('uncertain', locale) + ' ' + getTranslation('approximately', locale) + ' '
-    return `${day}. ${prefix}${monthName} ${year}`
+    return `${Number(day)}. ${prefix}${monthName} ${year}`
   }
 
   // Component qualification: ?2004-06-11 (year uncertain, rest known)
@@ -387,7 +397,7 @@ export const parseEDTF = (edtfString, locale = 'et') => {
     if (qual === '?') prefix = getTranslation('uncertain', locale) + ' '
     if (qual === '~') prefix = getTranslation('approximately', locale) + ' '
     if (qual === '%') prefix = getTranslation('uncertain', locale) + ' ' + getTranslation('approximately', locale) + ' '
-    return `${day}. ${monthName} ${prefix}${year}`
+    return `${Number(day)}. ${monthName} ${prefix}${year}`
   }
 
   // Component qualification: 2004-06-~11 (day approximate)
@@ -402,18 +412,16 @@ export const parseEDTF = (edtfString, locale = 'et') => {
     if (qual === '~') prefix = getTranslation('approximately', locale) + ' '
     if (qual === '?') prefix = getTranslation('uncertain', locale) + ' '
     if (qual === '%') prefix = getTranslation('uncertain', locale) + ' ' + getTranslation('approximately', locale) + ' '
-    return `${prefix}${day}. ${monthName} ${year}`
+    return `${prefix}${Number(day)}. ${monthName} ${year}`
   }
 
   // Level 2: Partial unspecified (156X-12-25, 15XX-12-25, XXXX-12-XX)
   if (input.match(/^\d{0,3}X+-\d{2}-\d{2}$/)) {
     const [yearPart, month, day] = input.split('-')
     const monthName = getMonthName(month, locale)
-    const decade = yearPart.replace(/X+$/, '')
-    if (decade.length === 0) {
-      return `${day}. ${monthName} ${getTranslation('some_year', locale)}`
-    }
-    return `${day}. ${monthName} ${decade}X0 ${getTranslation('decade', locale)}`
+    const year = parseEDTF(yearPart, locale)
+    const comma = /^X+$/.test(yearPart) ? '' : ','
+    return `${Number(day)}. ${monthName}${comma} ${year}`
   }
 
   // Pattern: Complex intervals with uncertain/approximate/choice sets
@@ -421,15 +429,11 @@ export const parseEDTF = (edtfString, locale = 'et') => {
   if (input.includes('/') && !input.match(/^\d{4}-\d{2}\/\d{4}-\d{2}$/)) {
     const [start, end] = input.split('/')
     const to = getTranslation('to', locale)
-    const isOpen = (part) => part === '' || part === '..'
 
     const formatPart = (part) => {
-      // Handle open intervals
-      if (part === '..') {
-        return getTranslation('uncertain_start', locale)
-      }
-      if (part === '') {
-        return getTranslation('uncertain_end', locale)
+      // A side that is blank (unknown), or ".." with nothing to say about it
+      if (part === '' || part === '..') {
+        return getTranslation('unknown', locale)
       }
 
       // Handle ..YYYY[?~%]* prefix (open "before YYYY" in a complex interval)
@@ -461,7 +465,7 @@ export const parseEDTF = (edtfString, locale = 'et') => {
       if (result.match(/^\d{4}-\d{2}-\d{2}$/)) {
         const [year, month, day] = result.split('-')
         const monthName = getMonthName(month, locale)
-        return `${prefix}${day}. ${monthName} ${year}`.trim()
+        return `${prefix}${Number(day)}. ${monthName} ${year}`.trim()
       }
 
       // Handle year-month (YYYY-MM)
@@ -474,10 +478,11 @@ export const parseEDTF = (edtfString, locale = 'et') => {
       return `${prefix}${result}`.trim()
     }
 
-    // One open end next to a real date: the open side says nothing about the other
-    // ("../1568-07-03" -> "kuni 03. juuli 1568", "1568-07-03/.." -> "alates 03. juuli 1568")
-    if (isOpen(start) && !isOpen(end)) return `${getTranslation('until', locale)} ${formatPart(end)}`
-    if (isOpen(end) && !isOpen(start)) return `${getTranslation('from', locale)} ${formatPart(start)}`
+    // One open end (..) next to a real date: the open side says nothing about the other
+    // ("../1568-07-03" -> "kuni 3. juuli 1568", "1568-07-03/.." -> "alates 3. juuli 1568")
+    const isDate = part => part !== '' && part !== '..'
+    if (start === '..' && isDate(end)) return `${getTranslation('until', locale)} ${formatPart(end)}`
+    if (end === '..' && isDate(start)) return `${getTranslation('from', locale)} ${formatPart(start)}`
 
     const startFormatted = formatPart(start)
     const endFormatted = formatPart(end)
@@ -525,7 +530,7 @@ export const parseEDTF = (edtfString, locale = 'et') => {
  */
 export const isEDTFPattern = (str) => {
   if (!str || typeof str !== 'string') return false
-  const trimmed = str.trim()
+  const trimmed = moveLeftQualifier(str.trim())
 
   // EDTF patterns we support
   const patterns = [
@@ -537,12 +542,12 @@ export const isEDTFPattern = (str) => {
     /^\d{4}\/\d{4}$/, // YYYY/YYYY interval
 
     // Level 1: Open/unknown intervals
-    /^\.\.\/\d{4}[?~]*$/, // ../YYYY or ../YYYY? or ../YYYY~
-    /^\d{4}[?~]*\/\.\.$/, // YYYY/.. or YYYY~/.. or YYYY?/..
+    /^\.\.\/\d{4}[?~%]*$/, // ../YYYY or ../YYYY? or ../YYYY~
+    /^\d{4}[?~%]*\/\.\.$/, // YYYY/.. or YYYY~/.. or YYYY?/..
 
     // Level 1: Uncertain/Approximate
     /^\d{4}[?~%]+$/, // YYYY? or YYYY~ or YYYY?~
-    /^\d{4}[?~]*\/\d{4}[?~]*$/, // YYYY/YYYY or YYYY~/YYYY~ or YYYY?/YYYY? etc.
+    /^\d{4}[?~%]*\/\d{4}[?~%]*$/, // YYYY/YYYY or YYYY~/YYYY~ or YYYY?/YYYY? etc.
 
     // Level 1: BCE/Negative years
     /^-\d{4}$/, // -YYYY
@@ -579,32 +584,32 @@ export const isEDTFPattern = (str) => {
     /^\d{4}-\d{1}X$/, // 1984-1X (Oct, Nov, or Dec)
 
     // Intervals with .. prefix on end date (meaning "no later than")
-    /^\d{4}-\d{2}-\d{2}[?~]*\/\.\.\d{4}-\d{2}-\d{2}[?~]*$/, // YYYY-MM-DD/..YYYY-MM-DD
-    /^\d{4}-\d{2}-\d{2}[?~]*\/\.\.\d{4}-\d{2}[?~]*$/, // YYYY-MM-DD/..YYYY-MM
-    /^\d{4}-\d{2}-\d{2}[?~]*\/\.\.\d{4}[?~]*$/, // YYYY-MM-DD/..YYYY
-    /^\d{4}-\d{2}[?~]*\/\.\.\d{4}-\d{2}-\d{2}[?~]*$/, // YYYY-MM/..YYYY-MM-DD
-    /^\d{4}-\d{2}[?~]*\/\.\.\d{4}-\d{2}[?~]*$/, // YYYY-MM/..YYYY-MM
-    /^\d{4}-\d{2}[?~]*\/\.\.\d{4}[?~]*$/, // YYYY-MM/..YYYY
-    /^\d{4}[?~]*\/\.\.\d{4}-\d{2}-\d{2}[?~]*$/, // YYYY/..YYYY-MM-DD
-    /^\d{4}[?~]*\/\.\.\d{4}-\d{2}[?~]*$/, // YYYY/..YYYY-MM
-    /^\d{4}[?~]*\/\.\.\d{4}[?~]*$/, // YYYY/..YYYY
+    /^\d{4}-\d{2}-\d{2}[?~%]*\/\.\.\d{4}-\d{2}-\d{2}[?~%]*$/, // YYYY-MM-DD/..YYYY-MM-DD
+    /^\d{4}-\d{2}-\d{2}[?~%]*\/\.\.\d{4}-\d{2}[?~%]*$/, // YYYY-MM-DD/..YYYY-MM
+    /^\d{4}-\d{2}-\d{2}[?~%]*\/\.\.\d{4}[?~%]*$/, // YYYY-MM-DD/..YYYY
+    /^\d{4}-\d{2}[?~%]*\/\.\.\d{4}-\d{2}-\d{2}[?~%]*$/, // YYYY-MM/..YYYY-MM-DD
+    /^\d{4}-\d{2}[?~%]*\/\.\.\d{4}-\d{2}[?~%]*$/, // YYYY-MM/..YYYY-MM
+    /^\d{4}-\d{2}[?~%]*\/\.\.\d{4}[?~%]*$/, // YYYY-MM/..YYYY
+    /^\d{4}[?~%]*\/\.\.\d{4}-\d{2}-\d{2}[?~%]*$/, // YYYY/..YYYY-MM-DD
+    /^\d{4}[?~%]*\/\.\.\d{4}-\d{2}[?~%]*$/, // YYYY/..YYYY-MM
+    /^\d{4}[?~%]*\/\.\.\d{4}[?~%]*$/, // YYYY/..YYYY
     /^\d{4}-\d{2}-\d{2}\/\[.+\]$/, // YYYY-MM-DD/[YYYY,YYYY]
 
     // Mixed intervals: open start with full date end
-    /^\.\.\/\d{4}-\d{2}-\d{2}[?~]*$/, // ../YYYY-MM-DD or ../YYYY-MM-DD?
-    /^\.\.\/\d{4}-\d{2}[?~]*$/, // ../YYYY-MM or ../YYYY-MM?
+    /^\.\.\/\d{4}-\d{2}-\d{2}[?~%]*$/, // ../YYYY-MM-DD or ../YYYY-MM-DD?
+    /^\.\.\/\d{4}-\d{2}[?~%]*$/, // ../YYYY-MM or ../YYYY-MM?
 
     // Mixed intervals: year-only start with date end
-    /^\d{4}[?~]*\/\d{4}-\d{2}-\d{2}[?~]*$/, // YYYY/YYYY-MM-DD or YYYY/YYYY-MM-DD?
-    /^\d{4}[?~]*\/\d{4}-\d{2}[?~]*$/, // YYYY/YYYY-MM or YYYY/YYYY-MM?
+    /^\d{4}[?~%]*\/\d{4}-\d{2}-\d{2}[?~%]*$/, // YYYY/YYYY-MM-DD or YYYY/YYYY-MM-DD?
+    /^\d{4}[?~%]*\/\d{4}-\d{2}[?~%]*$/, // YYYY/YYYY-MM or YYYY/YYYY-MM?
 
     // Full date to full date intervals
-    /^\d{4}-\d{2}-\d{2}[?~]*\/\d{4}-\d{2}-\d{2}[?~]*$/, // YYYY-MM-DD/YYYY-MM-DD
-    /^\d{4}-\d{2}[?~]*\/\d{4}-\d{2}[?~]*$/, // YYYY-MM/YYYY-MM
+    /^\d{4}-\d{2}-\d{2}[?~%]*\/\d{4}-\d{2}-\d{2}[?~%]*$/, // YYYY-MM-DD/YYYY-MM-DD
+    /^\d{4}-\d{2}[?~%]*\/\d{4}-\d{2}[?~%]*$/, // YYYY-MM/YYYY-MM
 
     // Mixed intervals: date start with year-only end
-    /^\d{4}-\d{2}-\d{2}[?~]*\/\d{4}[?~]*$/, // YYYY-MM-DD/YYYY or YYYY-MM-DD?/YYYY
-    /^\d{4}-\d{2}[?~]*\/\d{4}[?~]*$/, // YYYY-MM/YYYY
+    /^\d{4}-\d{2}-\d{2}[?~%]*\/\d{4}[?~%]*$/, // YYYY-MM-DD/YYYY or YYYY-MM-DD?/YYYY
+    /^\d{4}-\d{2}[?~%]*\/\d{4}[?~%]*$/, // YYYY-MM/YYYY
 
     // Sets
     /^\{\d{4}(,\d{4})+\}$/, // {YYYY,YYYY,YYYY}
@@ -616,9 +621,12 @@ export const isEDTFPattern = (str) => {
     new RegExp(String.raw`^${RE_PART}\/${RE_CS}$`), // 1450/[1462,1473] (DL extension)
 
     // Additional open interval shorthands
-    /^\/\d{4}[?~]*$/, // /YYYY - until YYYY
-    /^\d{4}[?~]*\/$/, // YYYY/ - from YYYY
-    /^\.\.\d{4}[?~]*\/$/, // ..YYYY/ - before YYYY, open end
+    /^\/\d{4}[?~%]*$/, // /YYYY - until YYYY
+    /^\d{4}[?~%]*\/$/, // YYYY/ - from YYYY
+    /^\.\.\d{4}[?~%]*\/$/, // ..YYYY/ - before YYYY, open end
+    /^\/\.\.\d{4}[?~%]*$/, // /..YYYY - unknown start, before YYYY
+    new RegExp(String.raw`^\/${RE_CS}$`), // /[1674..1677] (DL extension)
+    new RegExp(String.raw`^${RE_CS}\/$`), // [1674..1677]/ (DL extension)
   ]
 
   return patterns.some(pattern => pattern.test(trimmed))
