@@ -100,15 +100,15 @@ Teisendab EDTF stringi inimloetavaks tekstiks.
 ```js
 import { parseEDTF } from '@dl-tlu/edtf-parser'
 
-parseEDTF('1321?')         // → 'arvatavasti 1321'
+parseEDTF('1321?')         // → 'võimalik, et 1321'
 parseEDTF('1321~')         // → 'umbes 1321'
 parseEDTF('../1300')       // → 'kuni 1300'
 parseEDTF('[..1300]')      // → 'enne 1300'
 parseEDTF('1470/1473')     // → '1470 – 1473'
-parseEDTF('[1556,1557]')   // → 'üks järgmistest: 1556, 1557'
+parseEDTF('[1556,1557]')   // → '1556 või 1557'
 parseEDTF('1985-06-11')    // → '11. juuni 1985'
 
-parseEDTF('1321?', 'en')   // → 'uncertain 1321'
+parseEDTF('1321?', 'en')   // → 'possibly 1321'
 ```
 
 Vaikimisi lokaalne: `'et'`. Toetab ka `'en'`.
@@ -122,7 +122,7 @@ Nagu `parseEDTF`, aga käsitleb lisaks massiive ja null-väärtusi.
 import { parseEDTFValue } from '@dl-tlu/edtf-parser'
 
 parseEDTFValue(['1470/1473', '1321?'])
-// → ['1470 – 1473', 'arvatavasti 1321']
+// → ['1470 – 1473', 'võimalik, et 1321']
 ```
 
 ---
@@ -169,7 +169,7 @@ tagasi lükata.
 
 | Kuju | Näide | Väljund (et) | Miks mittestandardne |
 |------|-------|--------------|----------------------|
-| Valik intervalli otspunktina | `[1453,1465]/[1462,1473]`, `1541-07-23/[1556,1557]` | `üks järgmistest: 1453, 1465 – üks järgmistest: 1462, 1473` | Spetsifikatsioon näitab otspunktidena ainult üksikkuupäevi |
+| Valik intervalli otspunktina | `[1453,1465]/[1462,1473]`, `1541-07-23/[1556,1557]` | `(1453 või 1465) – (1462 või 1473)` | Spetsifikatsioon näitab otspunktidena ainult üksikkuupäevi |
 | `..YYYY` koos teadmata otsaga | `..1660/`, `/..1582` | `enne 1660 – ...`, `... – enne 1582` | Spetsifikatsioonis on `..` ainult avatud otsana või valiku sees |
 | `..YYYY` intervalli otspunktina | `..1470/1473`, `1399/..1404-10-21` | | Spetsifikatsioonis on `..` ainult avatud otsana või valiku sees |
 

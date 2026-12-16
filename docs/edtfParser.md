@@ -109,9 +109,9 @@ must be written as sets (Digital-Livonia/dl-app#277, see README).
 #### Uncertain/Approximate
 | Pattern | Example | Estonian | English |
 |---------|---------|----------|---------|
-| Uncertain | `1984?` | `umbes 1984` | `uncertain 1984` |
-| Approximate | `1984~` | `ligikaudu 1984` | `approximately 1984` |
-| Both | `1984?~` | `umbes ligikaudu 1984` | `uncertain approximately 1984` |
+| Uncertain | `1984?` | `võimalik, et 1984` | `possibly 1984` |
+| Approximate | `1984~` | `umbes 1984` | `around 1984` |
+| Both | `1984?~` | `võimalik, et umbes 1984` | `possibly around 1984` |
 
 #### Month/Day Precision
 | Pattern | Example | Estonian | English |
@@ -123,11 +123,11 @@ must be written as sets (Digital-Livonia/dl-app#277, see README).
 | Pattern | Näide | Eesti | Inglise |
 |---------|-------|-------|---------|
 | Aastavalik | `1700/1800` | `1700 - 1800` | `1700 – 1800` |
-| Ligikaudne vahemik | `1700~/1800~` | `ligikaudu 1700 - ligikaudu 1800` | `approximately 1700 – approximately 1800` |
+| Ligikaudne vahemik | `1700~/1800~` | `umbes 1700 – umbes 1800` | `around 1700 – around 1800` |
 | Kuuvahemik | `1700-01/1800-12` | `jaanuar 1700 - detsember 1800` | `January 1700 – December 1800` |
-| Täpne kuupäev kuni valik | `1541-07-23/[1556,1557]` | `23. juuli 1541 - üks järgmistest: 1556, 1557` | `23. July 1541 – one of: 1556, 1557` |
+| Täpne kuupäev kuni valik | `1541-07-23/[1556,1557]` | `23. juuli 1541 – (1556 või 1557)` | `23. July 1541 – (1556 or 1557)` |
 | Enne YYYY, lõpp teadmata | `..1660/` | `enne 1660 – ...` | `before 1660 – ...` |
-| Kompleks intervall | `..1700?/1800~` | `enne arvatavasti 1700 – umbes 1800` | `before uncertain 1700 – approximately 1800` |
+| Kompleks intervall | `..1700?/1800~` | `võimalik, et enne 1700 – umbes 1800` | `possibly before 1700 – around 1800` |
 
 #### Negative Years (BCE)
 | Pattern | Example | Estonian | English |
@@ -139,7 +139,7 @@ must be written as sets (Digital-Livonia/dl-app#277, see README).
 #### Choice (One of)
 | Pattern | Example | Estonian |
 |---------|---------|----------|
-| Set | `[1667, 1668, 1670..1672]` | `üks järgmistest: 1667, 1668, 1670, 1671, 1672` |
+| Set | `[1667, 1668, 1670..1672]` | `1667, 1668 või 1670–1672 vahel` |
 
 #### Internal Uncertainty
 | Pattern | Example | Description |
@@ -176,16 +176,18 @@ Translations are hardcoded in `lib/edtfParser.js` for immediate rendering withou
 ### Estonian
 - `enne` = before
 - `pärast` = after
-- `ligikaudu` = approximately
-- `umbes` = uncertain
-- `-` = to/range separator
+- `umbes` = approximately
+- `võimalik, et` = uncertain (`arvatavasti` inside a full date)
+- `või`, `vahel` = choices of a set
+- `–` = to/range separator
 
 ### English
 - `before` = before
 - `after` = after
-- `approximately` = approximately
-- `uncertain` = uncertain
-- `to` = to/range separator
+- `around` = approximately
+- `possibly` = uncertain
+- `or`, `between … and …` = choices of a set
+- `–` = to/range separator
 
 ## Error Handling
 
@@ -264,19 +266,19 @@ console.log(parseEDTF('..1660~/', 'et'))          // enne umbes 1660 – ...
 
 // Vahemikud
 console.log(parseEDTF('1700~/1800~', 'et'))       // ligikaudu 1700 - ligikaudu 1800
-console.log(parseEDTF('..1700?/1800~', 'et'))     // enne arvatavasti 1700 – umbes 1800
+console.log(parseEDTF('..1700?/1800~', 'et'))     // võimalik, et enne 1700 – umbes 1800
 
 // Kuu/päev täpsus
 console.log(parseEDTF('1550-09', 'et'))           // september 1550
 console.log(parseEDTF('1550-09-15', 'et'))        // 15. september 1550
 
 // Ebakindlus
-console.log(parseEDTF('1984?', 'en'))             // uncertain 1984
+console.log(parseEDTF('1984?', 'en'))             // possibly 1984
 console.log(parseEDTF('1984~', 'et'))             // ligikaudu 1984
 
 // Muud
 console.log(parseEDTF('-1987', 'et'))             // 20. sajand e.m.a.
-console.log(parseEDTF('[1667, 1668, 1670..1672]', 'et'))  // üks järgmistest: 1667, 1668, 1670, 1671, 1672
+console.log(parseEDTF('[1667, 1668, 1670..1672]', 'et'))  // 1667, 1668 või 1670–1672 vahel
 ```
 
 Testide käivitamine:

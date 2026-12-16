@@ -106,10 +106,12 @@ const TRANSLATIONS = {
     until: 'kuni',
     from: 'alates',
     approximately: 'umbes',
-    uncertain: 'arvatavasti',
+    uncertain: 'võimalik, et',
+    // Inside a date, where only the year or month is uncertain
+    uncertain_inline: 'arvatavasti',
     to: '–',
     or: 'või',
-    one_of: 'üks järgmistest:',
+    between: 'vahel',
     unknown: '...',
     century: 'sajand',
     year: 'aasta',
@@ -122,13 +124,15 @@ const TRANSLATIONS = {
   en: {
     before: 'before',
     after: 'after',
-    approximately: 'approximately',
-    uncertain: 'uncertain',
+    approximately: 'around',
+    uncertain: 'possibly',
+    uncertain_inline: 'possibly',
     until: 'until',
     from: 'from',
     to: '–',
     or: 'or',
-    one_of: 'one of:',
+    between: 'between',
+    and: 'and',
     unknown: '...',
     century: 'century',
     year: 'year',
@@ -154,38 +158,50 @@ const getTranslation = (key, locale) => {
   return TRANSLATIONS[locale]?.[key] || key
 }
 
-// Year ranges inside a set ([1670..1672]) are listed year by year when short,
-// otherwise shown as a range ([1300..1500] -> "1300 – 1500")
-const MAX_EXPANDED_SET_RANGE = 5
+/** "<keyword> <value>", with "possibly" moved before the keyword */
+const withKeyword = (key, value, locale) => {
+  const uncertain = `${getTranslation('uncertain', locale)} `
+  const keyword = getTranslation(key, locale)
+  return value.startsWith(uncertain)
+    ? `${uncertain}${keyword} ${value.slice(uncertain.length)}`
+    : `${keyword} ${value}`
+}
 
 /**
- * Format one member of an EDTF set: a date, a..b range, ..b or a.. open range
+ * Format one member of an EDTF set: a date, a..b range, ..b or a.. open range.
+ * A range is returned as its two ends, to be worded together with the others.
  */
 const formatSetMember = (member, locale) => {
   const m = member.trim()
+  const format = value => (/[?~%]/.test(value) ? parseEDTF(value, locale) : value)
   // [..X] / [X..] is "on or before" / "on or after" (a point in time, not a period), so
   // it reads "enne X" / "pärast X"; only the ../X interval reads "kuni X"
-  if (m.startsWith('..')) return [`${getTranslation('before', locale)} ${parseEDTF(m.slice(2), locale)}`]
-  if (m.endsWith('..')) return [`${getTranslation('after', locale)} ${parseEDTF(m.slice(0, -2), locale)}`]
-  if (!m.includes('..')) return [m]
+  if (m.startsWith('..')) return { text: withKeyword('before', parseEDTF(m.slice(2), locale), locale) }
+  if (m.endsWith('..')) return { text: withKeyword('after', parseEDTF(m.slice(0, -2), locale), locale) }
+  if (!m.includes('..')) return { text: format(m) }
 
   const [start, end] = m.split('..')
-  if (/^-?\d+$/.test(start) && /^-?\d+$/.test(end)) {
-    const from = parseInt(start, 10)
-    const to = parseInt(end, 10)
-    if (to >= from && to - from < MAX_EXPANDED_SET_RANGE) {
-      return Array.from({ length: to - from + 1 }, (_, i) => String(from + i))
-    }
-  }
-  return [`${start} ${getTranslation('to', locale)} ${end}`]
+  return { range: [format(start), format(end)] }
 }
 
+/** "1556 või 1557", "1674–1677 vahel", "between 1674 and 1677" */
 const formatChoiceSet = (input, locale) => {
-  const members = input.slice(1, -1).split(',')
-  const choices = members.flatMap(member => formatSetMember(member, locale))
-  // A lone open-ended member ([..1543]) is a single statement, not a choice
-  if (members.length === 1 && /^\s*(\.\.[^.]+|[^.]+\.\.)\s*$/.test(members[0])) return choices[0]
-  return `${getTranslation('one_of', locale)} ${choices.join(', ')}`
+  const members = input.slice(1, -1).split(',').map(member => formatSetMember(member, locale))
+  // Estonian says "vahel" once when every member is a range
+  const allRanges = members.every(member => member.range)
+  const texts = members.map(({ text, range }) => {
+    if (!range) return text
+    const [start, end] = range
+    if (locale === 'en') {
+      return `${getTranslation('between', locale)} ${start} ${getTranslation('and', locale)} ${end}`
+    }
+    const span = `${start}${getTranslation('to', locale)}${end}`
+    return allRanges ? span : `${span} ${getTranslation('between', locale)}`
+  })
+
+  const last = texts.pop()
+  const joined = texts.length ? `${texts.join(', ')} ${getTranslation('or', locale)} ${last}` : last
+  return allRanges && locale !== 'en' ? `${joined} ${getTranslation('between', locale)}` : joined
 }
 
 /** "uncertain"/"approximately" words for a ?/~/% qualifier string */
@@ -198,7 +214,7 @@ const qualifierWords = (qualifier, locale) => {
 
 /** "<keyword> [uncertain] [approximately] <value>" */
 const withQualifier = (key, qualifier, value, locale) =>
-  [getTranslation(key, locale), ...qualifierWords(qualifier, locale), value].join(' ')
+  withKeyword(key, [...qualifierWords(qualifier, locale), value].join(' '), locale)
 
 // "~1556" -> "1556~": a qualifier left of a year means the same as right of it.
 // Full dates (?2004-06-11) are left alone, there it qualifies the year only.
@@ -366,9 +382,9 @@ export const parseEDTF = (edtfString, locale = 'et') => {
     const [year, month, day] = cleaned.split('-')
     const monthName = getMonthName(month, locale)
     let prefix = ''
-    if (qual === '?') prefix = getTranslation('uncertain', locale) + ' '
+    if (qual === '?') prefix = getTranslation('uncertain_inline', locale) + ' '
     if (qual === '~') prefix = getTranslation('approximately', locale) + ' '
-    if (qual === '%') prefix = getTranslation('uncertain', locale) + ' ' + getTranslation('approximately', locale) + ' '
+    if (qual === '%') prefix = getTranslation('uncertain_inline', locale) + ' ' + getTranslation('approximately', locale) + ' '
     return `${Number(day)}. ${monthName} ${prefix}${year}`
   }
 
@@ -382,8 +398,8 @@ export const parseEDTF = (edtfString, locale = 'et') => {
     const monthName = getMonthName(month, locale)
     let prefix = ''
     if (qual === '~') prefix = getTranslation('approximately', locale) + ' '
-    if (qual === '?') prefix = getTranslation('uncertain', locale) + ' '
-    if (qual === '%') prefix = getTranslation('uncertain', locale) + ' ' + getTranslation('approximately', locale) + ' '
+    if (qual === '?') prefix = getTranslation('uncertain_inline', locale) + ' '
+    if (qual === '%') prefix = getTranslation('uncertain_inline', locale) + ' ' + getTranslation('approximately', locale) + ' '
     return `${Number(day)}. ${prefix}${monthName} ${year}`
   }
 
@@ -394,9 +410,9 @@ export const parseEDTF = (edtfString, locale = 'et') => {
     const [year, month, day] = cleaned.split('-')
     const monthName = getMonthName(month, locale)
     let prefix = ''
-    if (qual === '?') prefix = getTranslation('uncertain', locale) + ' '
+    if (qual === '?') prefix = getTranslation('uncertain_inline', locale) + ' '
     if (qual === '~') prefix = getTranslation('approximately', locale) + ' '
-    if (qual === '%') prefix = getTranslation('uncertain', locale) + ' ' + getTranslation('approximately', locale) + ' '
+    if (qual === '%') prefix = getTranslation('uncertain_inline', locale) + ' ' + getTranslation('approximately', locale) + ' '
     return `${Number(day)}. ${monthName} ${prefix}${year}`
   }
 
@@ -444,7 +460,10 @@ export const parseEDTF = (edtfString, locale = 'et') => {
 
       // Handle choice sets [YYYY,YYYY]
       if (part.match(/^\[.+\]$/)) {
-        return formatChoiceSet(part, locale)
+        // Several choices inside an interval are bracketed; a lone [..X] is not
+        const set = formatChoiceSet(part, locale)
+        const isLoneOpen = /^\[\s*(\.\.[^.,]+|[^.,]+\.\.)\s*\]$/.test(part)
+        return isLoneOpen ? set : `(${set})`
       }
 
       // Handle uncertain/approximate modifiers
@@ -481,8 +500,8 @@ export const parseEDTF = (edtfString, locale = 'et') => {
     // One open end (..) next to a real date: the open side says nothing about the other
     // ("../1568-07-03" -> "kuni 3. juuli 1568", "1568-07-03/.." -> "alates 3. juuli 1568")
     const isDate = part => part !== '' && part !== '..'
-    if (start === '..' && isDate(end)) return `${getTranslation('until', locale)} ${formatPart(end)}`
-    if (end === '..' && isDate(start)) return `${getTranslation('from', locale)} ${formatPart(start)}`
+    if (start === '..' && isDate(end)) return withKeyword('until', formatPart(end), locale)
+    if (end === '..' && isDate(start)) return withKeyword('from', formatPart(start), locale)
 
     const startFormatted = formatPart(start)
     const endFormatted = formatPart(end)

@@ -11,13 +11,13 @@ see muutmata kujul.
 |----------|---------|-----------|
 | Aasta | `1550` | 1550 |
 | Kuu / päev | `1550-09` / `1550-09-15` | september 1550 / 15. september 1550 |
-| Umbes / arvatavasti | `1550~` / `1550?` | umbes 1550 / arvatavasti 1550 |
+| Umbes / arvatavasti | `1550~` / `1550?` | umbes 1550 / võimalik, et 1550 |
 | Vahemik | `1700/1800` | 1700 – 1800 |
 | Kuni / alates (periood, roll või amet) | `../1277` / `1985/..` | kuni 1277 / alates 1985 |
 | Algus / lõpp teadmata | `/1277` / `1985/` | ... – 1277 / 1985 – ... |
 | Enne / pärast (ajahetk, sünd, surm, ost) | `[..1543]` / `[1511..]` | enne 1543 / pärast 1511 |
-| Üks mitmest aastast | `[1556,1557]` | üks järgmistest: 1556, 1557 |
-| Üks mitmest vahemikust | `[1300..1500,1720..1809]` | üks järgmistest: 1300 – 1500, 1720 – 1809 |
+| Üks mitmest aastast | `[1556,1557]` | 1556 või 1557 |
+| Üks mitmest vahemikust | `[1300..1500,1720..1809]` | 1300–1500 või 1720–1809 vahel |
 
 ## Enne / pärast vs kuni / alates
 
@@ -41,8 +41,8 @@ Sünnil ja surmal on üks ajahetk. Kui täpset kuupäeva ei tea, ütleb allikas 
 | surnud pärast 1262 | `[1262..]` | pärast 1262 |
 | surnud enne 13. märtsi 1473 | `[..1473-03-13]` | enne 13. märts 1473 |
 | surnud pärast juunit 1409 | `[1409-06..]` | pärast juuni 1409 |
-| surnud enne 1480, ebakindel | `[..1480?]` | enne arvatavasti 1480 |
-| surnud pärast u 1500, ebakindel | `[1500%..]` | pärast arvatavasti umbes 1500 |
+| surnud enne 1480, ebakindel | `[..1480?]` | võimalik, et enne 1480 |
+| surnud pärast u 1500, ebakindel | `[1500%..]` | võimalik, et pärast umbes 1500 |
 
 ❌ Ära kirjuta `../1448` või `1262/..`: need loetakse perioodiks ("kuni", "alates") ja
 sünni/surma kohta oleks see vale.
@@ -87,7 +87,7 @@ Nurksulgude (valiku) sees märgitakse vahemik **kahe punktiga**:
 - ❌ `[1300/1500,1720/1809]`: pole kehtiv EDTF ega kuvata korrektselt
 
 Lühikesed vahemikud (kuni 5 aastat) kuvatakse aastate kaupa:
-`[1670..1672]` → "üks järgmistest: 1670, 1671, 1672".
+`[1670..1672]` → "1670–1672 vahel".
 
 ## Erisused EDTF standardist
 
@@ -96,8 +96,8 @@ Välised EDTF tööriistad ei pruugi neid aktsepteerida.
 
 | Kuju | Näide | Kuvatakse |
 |------|-------|-----------|
-| Valik vahemiku otspunktina | `[1453,1465]/[1462,1473]` | üks järgmistest: 1453, 1465 – üks järgmistest: 1462, 1473 |
-| Valik ühe otspunktina | `1541-07-23/[1556,1557]` | 23. juuli 1541 – üks järgmistest: 1556, 1557 |
+| Valik vahemiku otspunktina | `[1453,1465]/[1462,1473]` | (1453 või 1465) – (1462 või 1473) |
+| Valik ühe otspunktina | `1541-07-23/[1556,1557]` | 23. juuli 1541 – (1556 või 1557) |
 | `..YYYY` koos teadmata otsaga | `..1660/`, `/..1582` | enne 1660 – ..., ... – enne 1582 |
 
 ## Mitme allika lahknevad kuupäevad

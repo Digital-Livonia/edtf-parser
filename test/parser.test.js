@@ -14,11 +14,11 @@ const cases = [
   { input: '1985/..', locale: 'en', expected: 'from 1985' },
 
   // Uncertain/Approximate
-  { input: '1984?', locale: 'et', expected: 'arvatavasti 1984' },
+  { input: '1984?', locale: 'et', expected: 'võimalik, et 1984' },
   { input: '1984~', locale: 'et', expected: 'umbes 1984' },
-  { input: '1984?~', locale: 'et', expected: 'arvatavasti umbes 1984' },
-  { input: '1984?', locale: 'en', expected: 'uncertain 1984' },
-  { input: '1984~', locale: 'en', expected: 'approximately 1984' },
+  { input: '1984?~', locale: 'et', expected: 'võimalik, et umbes 1984' },
+  { input: '1984?', locale: 'en', expected: 'possibly 1984' },
+  { input: '1984~', locale: 'en', expected: 'around 1984' },
 
   // Month/Day
   { input: '1550-09', locale: 'et', expected: 'september 1550' },
@@ -33,19 +33,19 @@ const cases = [
   // Open interval patterns (standard EDTF only)
   { input: '../1700', locale: 'et', expected: 'kuni 1700' },
   { input: '../1700~', locale: 'et', expected: 'kuni umbes 1700' },
-  { input: '../1700?', locale: 'et', expected: 'kuni arvatavasti 1700' },
+  { input: '../1700?', locale: 'et', expected: 'võimalik, et kuni 1700' },
   { input: '../1700', locale: 'en', expected: 'until 1700' },
   { input: '1700/..', locale: 'et', expected: 'alates 1700' },
   { input: '1700~/..', locale: 'et', expected: 'alates umbes 1700' },
   { input: '1700/..', locale: 'en', expected: 'from 1700' },
 
   // Choice sets
-  { input: '[1556,1557]', locale: 'et', expected: 'üks järgmistest: 1556, 1557' },
-  { input: '[1556,1557]', locale: 'en', expected: 'one of: 1556, 1557' },
+  { input: '[1556,1557]', locale: 'et', expected: '1556 või 1557' },
+  { input: '[1556,1557]', locale: 'en', expected: '1556 or 1557' },
 
   // Complex intervals with dates and choice sets
-  { input: '1541-07-23/[1556,1557]', locale: 'et', expected: '23. juuli 1541 – üks järgmistest: 1556, 1557' },
-  { input: '1541-07-23/[1556,1557]', locale: 'en', expected: '23. July 1541 – one of: 1556, 1557' },
+  { input: '1541-07-23/[1556,1557]', locale: 'et', expected: '23. juuli 1541 – (1556 või 1557)' },
+  { input: '1541-07-23/[1556,1557]', locale: 'en', expected: '23. July 1541 – (1556 or 1557)' },
 
   // Level 1: Seasons
   { input: '2001-21', locale: 'et', expected: 'kevad 2001' },
@@ -72,20 +72,20 @@ const cases = [
   { input: 'Y17E7', locale: 'et', expected: '170000000' },
 
   // Level 2: Significant digits
-  { input: '1950S2', locale: 'et', expected: 'arvatavasti 1950' },
-  { input: '1950S2', locale: 'en', expected: 'uncertain 1950' },
+  { input: '1950S2', locale: 'et', expected: 'võimalik, et 1950' },
+  { input: '1950S2', locale: 'en', expected: 'possibly 1950' },
 
   // Level 2: Partial uncertain/approximate (group qualification)
   { input: '2004?-06-11', locale: 'et', expected: '11. juuni arvatavasti 2004' },
   { input: '2004-06~-11', locale: 'et', expected: '11. umbes juuni 2004' },
-  { input: '2004?-06-11', locale: 'en', expected: '11. June uncertain 2004' },
-  { input: '1979-08~', locale: 'en', expected: 'approximately August 1979' },
+  { input: '2004?-06-11', locale: 'en', expected: '11. June possibly 2004' },
+  { input: '1979-08~', locale: 'en', expected: 'around August 1979' },
   { input: '1879-06~', locale: 'et', expected: 'umbes juuni 1879' },
 
   // Level 2: Component qualification
   { input: '?2004-06-11', locale: 'et', expected: '11. juuni arvatavasti 2004' },
   { input: '2004-06-~11', locale: 'et', expected: 'umbes 11. juuni 2004' },
-  { input: '?2004-06-11', locale: 'en', expected: '11. June uncertain 2004' },
+  { input: '?2004-06-11', locale: 'en', expected: '11. June possibly 2004' },
 
   // Level 2: Partial unspecified
   { input: '156X-12-25', locale: 'et', expected: '25. detsember, 1560. aastad' },
@@ -97,18 +97,18 @@ const cases = [
   { input: '-1850', locale: 'en', expected: '19th century BCE' },
 
   // Sets (choices)
-  { input: '[1667,1668,1670..1672]', locale: 'et', expected: 'üks järgmistest: 1667, 1668, 1670, 1671, 1672' },
-  { input: '[2020, 2021]', locale: 'en', expected: 'one of: 2020, 2021' },
+  { input: '[1667,1668,1670..1672]', locale: 'et', expected: '1667, 1668 või 1670–1672 vahel' },
+  { input: '[2020, 2021]', locale: 'en', expected: '2020 or 2021' },
   // Long ranges inside a set stay ranges instead of listing every year (#253)
-  { input: '[1300..1500,1720..1809]', locale: 'et', expected: 'üks järgmistest: 1300 – 1500, 1720 – 1809' },
-  { input: '[1300..1500,1720..1809]', locale: 'en', expected: 'one of: 1300 – 1500, 1720 – 1809' },
+  { input: '[1300..1500,1720..1809]', locale: 'et', expected: '1300–1500 või 1720–1809 vahel' },
+  { input: '[1300..1500,1720..1809]', locale: 'en', expected: 'between 1300 and 1500 or between 1720 and 1809' },
   // [..X] / [X..] is a point in time ("on or before"/"on or after"), not a period (#277)
   { input: '[..1984]', locale: 'et', expected: 'enne 1984' },
   { input: '[..1984]', locale: 'en', expected: 'before 1984' },
   { input: '[1984..]', locale: 'et', expected: 'pärast 1984' },
   { input: '[1984..]', locale: 'en', expected: 'after 1984' },
   { input: '[..1543-07-03]', locale: 'et', expected: 'enne 3. juuli 1543' },
-  { input: '[1760-01,1760-02,1760-12..]', locale: 'en', expected: 'one of: 1760-01, 1760-02, after December 1760' },
+  { input: '[1760-01,1760-02,1760-12..]', locale: 'en', expected: '1760-01, 1760-02 or after December 1760' },
   // Open-ended intervals stay periods; year and full date are worded the same (#277)
   { input: '../1543', locale: 'et', expected: 'kuni 1543' },
   { input: '../1568-07-03', locale: 'et', expected: 'kuni 3. juuli 1568' },
@@ -116,13 +116,13 @@ const cases = [
   { input: '1568-07-03/..', locale: 'et', expected: 'alates 3. juuli 1568' },
   { input: '1568-07/..', locale: 'en', expected: 'from July 1568' },
   // % = uncertain and approximate (the converter used to write the invalid ~?)
-  { input: '1500%', locale: 'et', expected: 'arvatavasti umbes 1500' },
-  { input: '1500%/..', locale: 'en', expected: 'from uncertain approximately 1500' },
-  { input: '[1500%..]', locale: 'et', expected: 'pärast arvatavasti umbes 1500' },
-  { input: '[..1480%]', locale: 'en', expected: 'before uncertain approximately 1480' },
+  { input: '1500%', locale: 'et', expected: 'võimalik, et umbes 1500' },
+  { input: '1500%/..', locale: 'en', expected: 'possibly from around 1500' },
+  { input: '[1500%..]', locale: 'et', expected: 'võimalik, et pärast umbes 1500' },
+  { input: '[..1480%]', locale: 'en', expected: 'possibly before around 1480' },
   // Sets as interval endpoints — DL extension, not in the EDTF spec
-  { input: '[1453,1465]/[1462,1473]', locale: 'et', expected: 'üks järgmistest: 1453, 1465 – üks järgmistest: 1462, 1473' },
-  { input: '1450/[1462..1470]', locale: 'et', expected: '1450 – üks järgmistest: 1462 – 1470' },
+  { input: '[1453,1465]/[1462,1473]', locale: 'et', expected: '(1453 või 1465) – (1462 või 1473)' },
+  { input: '1450/[1462..1470]', locale: 'et', expected: '1450 – (1462–1470 vahel)' },
 
   // Edge cases
   { input: null, locale: 'et', expected: null },
@@ -146,11 +146,11 @@ describe('display wording (dl-app#136)', () => {
     ['/..1582', 'et', '... – enne 1582'],
     ['..1660/', 'et', 'enne 1660 – ...'],
     ['..1660~/', 'et', 'enne umbes 1660 – ...'],
-    ['/[1674..1677]', 'et', '... – üks järgmistest: 1674, 1675, 1676, 1677'],
+    ['/[1674..1677]', 'et', '... – (1674–1677 vahel)'],
     ['1556/1572', 'en', '1556 – 1572'],
     ['~1556', 'et', 'umbes 1556'],
-    ['~1556/', 'en', 'approximately 1556 – ...'],
-    ['?1556', 'et', 'arvatavasti 1556'],
+    ['~1556/', 'en', 'around 1556 – ...'],
+    ['?1556', 'et', 'võimalik, et 1556'],
     ['155X', 'et', '1550. aastad'],
     ['155X', 'en', '1550s'],
     ['20XX', 'en', '21st century'],
